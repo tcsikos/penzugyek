@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pénzügyek</title>
+  <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Pénzügyek</div>
+    <nav class="tabs" aria-label="Nézetek">
+      <button type="button" class="tab" data-tab="attekintes">Áttekintés</button>
+      <button type="button" class="tab" data-tab="tetelek">Tételek</button>
+    </nav>
+    <div class="top-right">
+      <select id="ev" class="sel" aria-label="Év"></select>
+      <button type="button" id="frissit" class="btn ghost" title="Adatok újratöltése a táblázatból">Frissítés</button>
+      <button type="button" id="kilep" class="btn ghost">Kilépés</button>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div id="tip" class="tip" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
