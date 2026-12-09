@@ -26,9 +26,11 @@ megkeresi a sort, így akkor sem ír rossz sorba, ha a táblázat közben válto
 
 ## Beállítás
 
-A Google Cloud Console-ban (a régi dashboard projektje, 155862451288) az OAuth
-kliens **Authorized JavaScript origins** listájában szerepelnie kell az app címének
-(például `https://tcsikos.github.io`).
+A Google Cloud Console-ban (projektszám: 418626168896) az OAuth kliens
+**Authorized JavaScript origins** listájában szerepelnie kell az app címének
+(`https://tcsikos.github.io`). A projektben engedélyezni kell a Google Sheets API-t,
+és ha az OAuth consent screen „Testing” módban van, a saját fiókodnak a tesztfelhasználók
+között kell lennie.
 
 ## Fájlok
 

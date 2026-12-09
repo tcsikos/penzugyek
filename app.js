@@ -4,7 +4,7 @@
    A CLIENT_ID nyilvános azonosító (a böngészőben amúgy is látszik), nem titok.
    Az adatokhoz csak Google-bejelentkezéssel, a táblázat tulajdonosának fiókjával lehet hozzáférni. */
 const CONFIG = {
-  CLIENT_ID: '155862451288-63lb4t1rgr984v556nim773egqhvapdk.apps.googleusercontent.com',
+  CLIENT_ID: '418626168896-tm8buqotpsov78cdec7i7mc8f914q7q5.apps.googleusercontent.com',
   SHEET_ID: '1iqI4Lyo98zqY8KJS2LgbnSqzidMlg6Zj4iO3uPXta7s',
   TX_SHEET: 'Tranzakciók',
   CAT_SHEET: 'Kategóriák',
