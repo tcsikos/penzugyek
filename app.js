@@ -8,6 +8,7 @@ const CONFIG = {
   SHEET_ID: '1iqI4Lyo98zqY8KJS2LgbnSqzidMlg6Zj4iO3uPXta7s',
   TX_SHEET: 'Tranzakciók',
   CAT_SHEET: 'Kategóriák',
+  BAL_SHEET: 'Egyenlegek',
   SCOPE: 'https://www.googleapis.com/auth/spreadsheets',
 };
 
@@ -27,6 +28,7 @@ const S = {
   demo: new URLSearchParams(location.search).has('demo'),
   token: null,
   tx: [],
+  bal: [],
   cats: [],
   col: null,
   years: [],
@@ -199,11 +201,36 @@ async function betolt() {
     q.append('ranges', `${lapNev(CONFIG.CAT_SHEET)}!A1:A`);
     const d = await api(`${BASE}/values:batchGet?${q}`);
     feldolgoz(d.valueRanges[0].values || [], d.valueRanges[1].values || []);
+    S.bal = await egyenlegBetolt();
     S.loadedAt = new Date();
     render();
   } catch (e) {
     hibaKepernyo('Nem sikerült betölteni az adatokat: ' + e.message);
   }
+}
+
+// Számlaegyenlegek az „Egyenlegek” fülről (a napi banki szinkron írja). Ha nincs ilyen fül, üres.
+async function egyenlegBetolt() {
+  try {
+    const q = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' });
+    const d = await api(`${BASE}/values/${encodeURIComponent(lapNev(CONFIG.BAL_SHEET) + '!A1:H')}?${q}`);
+    return egyenlegFeldolgoz(d.values || []);
+  } catch (e) {
+    console.warn('Egyenlegek nem olvashatók:', e.message);
+    return [];
+  }
+}
+function egyenlegFeldolgoz(rows) {
+  const fej = (rows[0] || []).map((x) => str(x));
+  const i = (n) => fej.indexOf(n);
+  return rows.slice(1).filter((r) => str(r[i('Számla')])).map((r) => ({
+    szamla: str(r[i('Számla')]),
+    bank: str(r[i('Bank')]),
+    penznem: str(r[i('Pénznem')]) || 'HUF',
+    egyenleg: r[i('Egyenleg')] === '' || r[i('Egyenleg')] == null ? null : szamma(r[i('Egyenleg')]),
+    lekerve: str(r[i('Lekérve')]),
+    allapot: str(r[i('Állapot')]),
+  }));
 }
 
 /* ───────────── Adatfeldolgozás ───────────── */
@@ -390,9 +417,43 @@ function renderAttekintes() {
     h('span', { class: 'c-track' }, h('span', { class: 'c-fill', style: `width:${Math.max(0.5, (Math.max(0, k.osszeg) / max) * 100)}%;display:block` })),
     h('span', { class: 'c-val num' }, h('b', { text: ft(k.osszeg) }), ` · ${Math.round((k.osszeg / (o.kiadas || 1)) * 100)}%`)))));
 
-  main.replaceChildren(lead, kpik, h('div', { class: 'grid2' }, haviCard, katCard), reszletes(o),
+  main.replaceChildren(egyenlegSav(), lead, kpik, h('div', { class: 'grid2' }, haviCard, katCard), reszletes(o),
     h('p', { class: 'foot', text: labjegyzet(o) }));
   haviDiagram(chart, o);
+}
+function penzFmt(v, cur) {
+  if (cur === 'HUF') return ft(v);
+  return new Intl.NumberFormat('hu-HU', { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(v);
+}
+function egyenlegSav() {
+  if (!S.bal.length) return null;
+  const vanErtek = S.bal.filter((b) => b.egyenleg !== null && Math.abs(b.egyenleg) >= 0.5);
+  const ures = S.bal.filter((b) => b.egyenleg !== null && Math.abs(b.egyenleg) < 0.5);
+  const nincs = S.bal.filter((b) => b.egyenleg === null);
+  const hufOssz = vanErtek.filter((b) => b.penznem === 'HUF').reduce((a, b) => a + b.egyenleg, 0);
+  const egyebDev = [...new Set(vanErtek.filter((b) => b.penznem !== 'HUF').map((b) => b.penznem))];
+  const lekerve = S.bal.map((b) => b.lekerve).filter(Boolean).sort().pop() || '';
+  const szamlaSzuro = (b) => ({ szamla: b.szamla.replace(/ ·\w{4}$/, ''), penznem: b.penznem });
+  const kartya = (b) => h('button', {
+    type: 'button', class: 'acct' + (b.allapot.startsWith('Régi') ? ' stale' : ''),
+    onclick: () => lefuro(szamlaSzuro(b)),
+    title: (b.allapot.startsWith('Régi') ? `Régi adat: ${b.lekerve}. ` : '') + 'Kattints a számla tételeiért.',
+  },
+  h('span', { class: 'a-bank', text: b.bank }),
+  h('span', { class: 'a-name', text: b.szamla }),
+  h('span', { class: 'a-val num' + (b.egyenleg < 0 ? ' neg' : ''), text: penzFmt(b.egyenleg, b.penznem) }));
+  const megj = [];
+  if (nincs.length) megj.push('Nincs adat: ' + nincs.map((b) => b.szamla).join(', ') + ' (a bank hibát adott).');
+  if (ures.length) megj.push('Üres: ' + ures.map((b) => b.szamla).join(', ') + '.');
+  return h('section', { class: 'card balances' },
+    h('div', { class: 'bal-head' },
+      h('h2', { text: 'Számlák egyenlege' }),
+      h('div', { class: 'bal-total' },
+        h('span', { class: 'k-label', text: 'Forintszámlák összesen' }),
+        h('span', { class: 'num', text: ft(hufOssz) }),
+        egyebDev.length ? h('span', { class: 'k-sub', text: ' + ' + egyebDev.join(', ') + ' számlák' }) : null)),
+    h('div', { class: 'accts' }, vanErtek.map(kartya)),
+    h('p', { class: 'hint', text: [lekerve ? `Lekérve a bankokból: ${lekerve}.` : '', ...megj].filter(Boolean).join(' ') }));
 }
 function labjegyzet(o) {
   const r = ['Csak forintos tételek; a saját számlák közötti transzferek nincsenek benne; a visszatérítések csökkentik a kiadást.'];
@@ -739,6 +800,13 @@ function demoAdat() {
   tx.sort((a, b) => (a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : a.sor - b.sor));
   S.tx = tx;
   S.cats = [...Object.keys(kat), 'Bevétel', 'Programok', 'Készpénz'].sort((a, b) => a.localeCompare(b, 'hu'));
+  S.bal = [
+    { szamla: 'OTP Smart számla', bank: 'OTP', penznem: 'HUF', egyenleg: 615400, lekerve: '2026-12-09 07:05', allapot: 'Friss' },
+    { szamla: 'Revolut közös', bank: 'Revolut', penznem: 'HUF', egyenleg: 74200, lekerve: '2026-12-09 07:05', allapot: 'Friss' },
+    { szamla: 'Revolut HUF', bank: 'Revolut', penznem: 'HUF', egyenleg: 38950, lekerve: '2026-12-09 07:05', allapot: 'Friss' },
+    { szamla: 'Revolut USD megtakarítás', bank: 'Revolut', penznem: 'USD', egyenleg: 1250, lekerve: '2026-12-09 07:05', allapot: 'Friss' },
+    { szamla: 'Revolut EUR', bank: 'Revolut', penznem: 'EUR', egyenleg: 0, lekerve: '2026-12-09 07:05', allapot: 'Friss' },
+  ];
   S.years = ['2026'];
   S.year = '2026';
   S.col = {};
